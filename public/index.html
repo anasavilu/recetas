@@ -122,6 +122,7 @@ button{font-family:inherit; cursor:pointer;}
 .savebar{display:flex; align-items:center; justify-content:flex-end; gap:10px; position:sticky; bottom:0; z-index:5; background:var(--paper-card); border-top:1.5px solid var(--line); margin:18px -24px -24px; padding:12px 24px; border-radius:0 0 6px 6px;}
 @media(max-width:560px){.savebar{margin:18px -18px -18px; padding:10px 18px;} .savebar .savebtn{width:100%; padding:12px 18px; font-size:1rem;}}
 .savebtn{background:var(--accent); color:var(--accent-ink); border:1.5px solid var(--ink); padding:9px 18px; border-radius:3px; font-weight:600; box-shadow:3px 3px 0 var(--ink);}
+.sharetop{display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:-4px 0 12px;}
 .savebtn:disabled{opacity:0.6;}
 
 .sharetoggle{display:flex; align-items:center; gap:8px; font-size:0.82rem; color:var(--ink-soft);}
@@ -1087,6 +1088,33 @@ function renderDetailModal(){
   modal.appendChild(close);
   gestoCerrar(overlay, modal);
   modal.appendChild(el('h2',null,r.titulo));
+  if(esMia){
+    const shareRow = el('div','sharetop');
+    const shBtn = el('button','aibtn','🔗 Compartir enlace');
+    const shMsg = el('span','hint','');
+    shBtn.onclick = async ()=>{
+      try{
+        if(!r.token_publico){
+          if(!confirm('Se creará un enlace para esta receta: cualquiera que lo tenga podrá verla (solo esta, sin PIN). Puedes desactivarlo cuando quieras. ¿Continuar?')) return;
+          shBtn.disabled = true;
+          const nueva = await api('/api/recipes/'+r.id+'/publico', { method:'PATCH', body: JSON.stringify({ publica: true }) });
+          r.token_publico = nueva.token_publico;
+          shBtn.disabled = false;
+        }
+        const url = location.origin + '/r/' + r.token_publico;
+        if(navigator.share && /Android|iPhone|iPad|Mobi/i.test(navigator.userAgent)){
+          try{ await navigator.share({ title: r.titulo, text: r.titulo, url }); shMsg.textContent=''; return; }
+          catch(e){ if(e && e.name==='AbortError') return; }
+        }
+        try{ await navigator.clipboard.writeText(url); }
+        catch(e){ const t=document.createElement('input'); t.value=url; document.body.appendChild(t); t.select(); try{ document.execCommand('copy'); }catch(e2){} t.remove(); }
+        shMsg.textContent = '✅ Enlace copiado: pégalo donde quieras';
+        shMsg.style.color = 'var(--herb)';
+      }catch(e){ shBtn.disabled=false; shMsg.textContent = 'No se pudo crear el enlace: ' + e.message; shMsg.style.color=''; }
+    };
+    shareRow.append(shBtn, shMsg);
+    modal.appendChild(shareRow);
+  }
   if(!esMia && r.propietario){
     const p = el('div','hint'); p.textContent = 'Compartida por ' + r.propietario; modal.appendChild(p);
   }
