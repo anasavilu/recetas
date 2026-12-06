@@ -206,6 +206,22 @@ app.patch('/api/recipes/:id/nota', requireAuth, requirePerfil, async (req, res) 
   res.json({ nota: texto });
 });
 
+// Quien recibe una receta puede pasársela a otros perfiles (solo añade; quitar perfiles lo hace quien la guardó).
+app.post('/api/recipes/:id/reenviar', requireAuth, requirePerfil, async (req, res) => {
+  const { data: rows, error: e1 } = await supabase.from('recipes').select('*').eq('id', req.params.id);
+  if (e1) return res.status(500).json({ error: e1.message });
+  const r = (rows || [])[0];
+  if (!r) return res.status(404).json({ error: 'Receta no encontrada' });
+  const visible = r.propietario === req.perfil || r.compartida || !r.propietario || (r.compartida_con || []).includes(req.perfil);
+  if (!visible) return res.status(403).json({ error: 'No tienes acceso a esta receta' });
+  const nuevos = (await limpiarPerfiles((req.body || {}).con, r.propietario)).filter(n => n !== req.perfil);
+  if (!nuevos.length) return res.status(400).json({ error: 'Elige algún perfil' });
+  const con = [...new Set([...(r.compartida_con || []), ...nuevos])];
+  const { error } = await supabase.from('recipes').update({ compartida_con: con }).eq('id', req.params.id);
+  if (error) return res.status(500).json({ error: error.message });
+  res.json({ ok: true });
+});
+
 // Cualquiera que pueda ver la receta (propia, compartida con todos o con su perfil) puede obtener su enlace para reenviarla.
 // Solo crea o devuelve el enlace; desactivarlo sigue siendo cosa de quien la guardó.
 app.post('/api/recipes/:id/enlace', requireAuth, requirePerfil, async (req, res) => {
