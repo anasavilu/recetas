@@ -1088,16 +1088,18 @@ function renderDetailModal(){
   modal.appendChild(close);
   gestoCerrar(overlay, modal);
   modal.appendChild(el('h2',null,r.titulo));
-  if(esMia){
+  {
     const shareRow = el('div','sharetop');
     const shBtn = el('button','aibtn','🔗 Compartir enlace');
     const shMsg = el('span','hint','');
     shBtn.onclick = async ()=>{
       try{
+        if(!r.token_publico && !r.publica){
+          if(!confirm('Se creará un enlace para esta receta: cualquiera que lo tenga podrá verla (solo esta, sin PIN)' + (esMia ? '. Puedes desactivarlo cuando quieras. ¿Continuar?' : '; quien la guardó puede desactivarlo. ¿Continuar?'))) return;
+        }
         if(!r.token_publico){
-          if(!confirm('Se creará un enlace para esta receta: cualquiera que lo tenga podrá verla (solo esta, sin PIN). Puedes desactivarlo cuando quieras. ¿Continuar?')) return;
           shBtn.disabled = true;
-          const nueva = await api('/api/recipes/'+r.id+'/publico', { method:'PATCH', body: JSON.stringify({ publica: true }) });
+          const nueva = await api('/api/recipes/'+r.id+'/enlace', { method:'POST' });
           r.token_publico = nueva.token_publico;
           shBtn.disabled = false;
         }
